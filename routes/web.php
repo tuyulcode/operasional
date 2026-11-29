@@ -140,6 +140,11 @@ Route::middleware(['auth', 'role.access'])->group(function () {
         Route::get('/export/excel', [PemakaianBbmController::class, 'exportExcel'])->name('export-excel');
         Route::get('/export/pdf', [PemakaianBbmController::class, 'exportPdf'])->name('export-pdf');
 
+        // Tab Rekap Struk (khusus admin) - rekap foto bukti BBM per plat nomor.
+        Route::get('/rekap-struk', [PemakaianBbmController::class, 'rekapStruk'])->name('rekap-struk');
+        Route::get('/export/rekap-struk/excel', [PemakaianBbmController::class, 'exportRekapStrukExcel'])->name('export-rekap-struk-excel');
+        Route::get('/export/rekap-struk/pdf', [PemakaianBbmController::class, 'exportRekapStrukPdf'])->name('export-rekap-struk-pdf');
+
         Route::get('/pertanggungjawaban', [PemakaianBbmController::class, 'pertanggungjawaban'])->name('pertanggungjawaban');
         Route::get('/export/pertanggungjawaban/excel', [PemakaianBbmController::class, 'exportPertanggungjawabanExcel'])->name('export-pertanggungjawaban-excel');
         Route::get('/export/pertanggungjawaban/pdf', [PemakaianBbmController::class, 'exportPertanggungjawabanPdf'])->name('export-pertanggungjawaban-pdf');

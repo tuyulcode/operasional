@@ -12,9 +12,13 @@ return [
     'petugas' => [
         // Petugas boleh akses semua menu seperti biasa...
         'allow' => ['*'],
-        // ...KECUALI semua aksi hapus (route yang namanya diakhiri .destroy).
+        // ...KECUALI semua aksi hapus (route yang namanya diakhiri .destroy)
+        // dan tab Rekap Struk BBM yang memang khusus admin.
         'deny' => [
             '*.destroy',
+            'pemakaian-bbm.rekap-struk',
+            'pemakaian-bbm.export-rekap-struk-excel',
+            'pemakaian-bbm.export-rekap-struk-pdf',
         ],
     ],
 
