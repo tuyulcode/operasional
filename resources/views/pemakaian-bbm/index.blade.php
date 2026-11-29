@@ -57,6 +57,12 @@
        class="tab-link {{ request()->routeIs('pemakaian-bbm.rekapan') ? 'active' : '' }}">
       <i class="fa-solid fa-file-invoice"></i> Rekapan
     </a>
+    @if(Auth::user()->isAdmin())
+      <a href="{{ route('pemakaian-bbm.rekap-struk') }}"
+         class="tab-link {{ request()->routeIs('pemakaian-bbm.rekap-struk', 'pemakaian-bbm.export-rekap-struk-*') ? 'active' : '' }}">
+        <i class="fa-solid fa-receipt"></i> Rekap Struk
+      </a>
+    @endif
     <a href="{{ route('pemakaian-bbm.pertanggungjawaban') }}"
        class="tab-link {{ request()->routeIs('pemakaian-bbm.pertanggungjawaban') ? 'active' : '' }}">
       <i class="fa-solid fa-file-signature"></i> Pertanggungjawaban

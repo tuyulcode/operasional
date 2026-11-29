@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Exports\PemakaianBbmExport;
 use App\Exports\PertanggungjawabanExport;
+use App\Exports\RekapStrukBbmExport;
 use App\Models\HargaBbm;
 use App\Models\Kendaraan;
 use App\Models\PemakaianBbm;
 use App\Models\Penandatangan;
+use App\Models\PengaturanLaporan;
 use App\Models\PertanggungjawabanPeriode;
 use App\Services\PemakaianBbmRekapService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -282,6 +284,123 @@ class PemakaianBbmController extends Controller
         $pdf = Pdf::loadView('rekapan.pemakaian-bbm.rekap-pdf', $data)->setPaper('a4', 'landscape');
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Halaman Rekap Struk (khusus admin).
+     *
+     * Menampilkan foto bukti BBM per plat nomor dalam rentang tanggal yang
+     * dipilih. Plat nomor WAJIB dipilih, tanggal awal & akhir juga wajib.
+     */
+    public function rekapStruk(Request $request)
+    {
+        $this->guardAdminRekapStruk();
+
+        $kendaraanId  = $request->query('kendaraan_id');
+        $tanggalAwal  = $request->query('tanggal_awal');
+        $tanggalAkhir = $request->query('tanggal_akhir');
+
+        $kendaraans = Kendaraan::orderBy('plat_nomor')->get();
+        $report = null;
+
+        if ($kendaraanId && $tanggalAwal && $tanggalAkhir) {
+            $report = $this->buildRekapStrukData($request);
+        }
+
+        return view('pemakaian-bbm.rekap-struk', compact(
+            'kendaraans', 'kendaraanId', 'tanggalAwal', 'tanggalAkhir', 'report'
+        ));
+    }
+
+    public function exportRekapStrukExcel(Request $request)
+    {
+        $this->guardAdminRekapStruk();
+
+        $report = $this->buildRekapStrukData($request);
+
+        $filename = 'rekap-struk-bbm_' . Str::slug($report['platNomor'], '-')
+            . '_' . $report['tanggalAwal'] . '_sd_' . $report['tanggalAkhir'] . '.xlsx';
+
+        return Excel::download(new RekapStrukBbmExport($report), $filename);
+    }
+
+    public function exportRekapStrukPdf(Request $request)
+    {
+        $this->guardAdminRekapStruk();
+
+        $report = $this->buildRekapStrukData($request);
+
+        $filename = 'rekap-struk-bbm_' . Str::slug($report['platNomor'], '-')
+            . '_' . $report['tanggalAwal'] . '_sd_' . $report['tanggalAkhir'] . '.pdf';
+
+        $pdf = Pdf::loadView('rekapan.pemakaian-bbm.rekap-struk-pdf', $report)
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Rekap Struk cuma boleh diakses admin. Dipasang di tiap method (selain
+     * aturan role_access) supaya tetap aman kalau route dipanggil langsung.
+     */
+    private function guardAdminRekapStruk(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403, 'Hanya admin yang bisa mengakses Rekap Struk BBM.');
+    }
+
+    /**
+     * Bangun data Rekap Struk untuk halaman preview & export Excel/PDF.
+     */
+    private function buildRekapStrukData(Request $request): array
+    {
+        $validated = $request->validate([
+            'kendaraan_id'  => 'required|exists:kendaraan,id',
+            'tanggal_awal'  => 'required|date',
+            'tanggal_akhir' => 'required|date|after_or_equal:tanggal_awal',
+        ], [
+            'kendaraan_id.required'        => 'Plat nomor wajib dipilih.',
+            'kendaraan_id.exists'          => 'Kendaraan tidak valid.',
+            'tanggal_awal.required'        => 'Tanggal awal wajib diisi.',
+            'tanggal_awal.date'            => 'Format tanggal awal tidak valid.',
+            'tanggal_akhir.required'       => 'Tanggal akhir wajib diisi.',
+            'tanggal_akhir.date'           => 'Format tanggal akhir tidak valid.',
+            'tanggal_akhir.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal awal. Cek kembali kedua tanggal yang diisi.',
+        ]);
+
+        $kendaraan = Kendaraan::findOrFail($validated['kendaraan_id']);
+
+        $items = PemakaianBbm::with('kendaraan')
+            ->where('kendaraan_id', $kendaraan->id)
+            ->whereBetween('tanggal', [$validated['tanggal_awal'], $validated['tanggal_akhir']])
+            ->orderBy('tanggal')
+            ->orderBy('id')
+            ->get();
+
+        $rows = $items->values()->map(function ($item, $index) {
+            return [
+                'no'          => $index + 1,
+                'plat_nomor'  => $item->kendaraan->plat_nomor ?? '-',
+                'tanggal'     => $item->tanggal->format('d/m/Y'),
+                'tanggal_raw' => $item->tanggal->format('Y-m-d'),
+                'bukti_url'   => $item->bukti_bbm_url,
+                'bukti_path'  => $item->bukti_bbm_file_path,
+                'is_image'    => $item->bukti_bbm_is_image,
+            ];
+        })->all();
+
+        $pengaturan = PengaturanLaporan::current();
+
+        return [
+            'kendaraan'    => $kendaraan,
+            'platNomor'    => $kendaraan->plat_nomor,
+            'tanggalAwal'  => $validated['tanggal_awal'],
+            'tanggalAkhir' => $validated['tanggal_akhir'],
+            'periodeLabel' => Carbon::parse($validated['tanggal_awal'])->locale('id')->translatedFormat('d F Y')
+                . ' - ' . Carbon::parse($validated['tanggal_akhir'])->locale('id')->translatedFormat('d F Y'),
+            'rows'         => $rows,
+            'fotoLebarMm'  => (float) $pengaturan->foto_meter_lebar_mm,
+            'fotoTinggiMm' => (float) $pengaturan->foto_meter_tinggi_mm,
+        ];
     }
 
     /**
