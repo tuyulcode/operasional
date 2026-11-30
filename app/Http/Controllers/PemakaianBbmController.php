@@ -398,8 +398,8 @@ class PemakaianBbmController extends Controller
             'periodeLabel' => Carbon::parse($validated['tanggal_awal'])->locale('id')->translatedFormat('d F Y')
                 . ' - ' . Carbon::parse($validated['tanggal_akhir'])->locale('id')->translatedFormat('d F Y'),
             'rows'         => $rows,
-            'fotoLebarMm'  => (float) $pengaturan->foto_meter_lebar_mm,
-            'fotoTinggiMm' => (float) $pengaturan->foto_meter_tinggi_mm,
+            'fotoLebarMm'  => (float) $pengaturan->foto_struk_bbm_lebar_mm,
+            'fotoTinggiMm' => (float) $pengaturan->foto_struk_bbm_tinggi_mm,
         ];
     }
 
