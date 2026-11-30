@@ -78,27 +78,46 @@
     $barisFoto = collect($rows)
         ->filter(fn ($row) => !empty($row['bukti_path']) && !empty($row['is_image']))
         ->values();
+
+    // Lebar area cetak A4 portrait setelah margin kiri/kanan 30px.
+    $lebarAreaFotoMm = 194.0;
+    $ruangSlotMm = 5.0;
+    $fotoPerBaris = max(1, min(4, (int) floor($lebarAreaFotoMm / ($fotoLebarMm + $ruangSlotMm))));
   @endphp
 
   <div class="foto-section">
     <div class="foto-title">Foto Struk :</div>
 
     @if($barisFoto->count())
-      @foreach($barisFoto->chunk(2) as $chunk)
+      @foreach($barisFoto->chunk($fotoPerBaris) as $chunk)
+        @php
+          $chunkRows = $chunk->values();
+          $slotWidth = round(100 / $fotoPerBaris, 4);
+        @endphp
         <table class="foto-group">
           <tr>
-            @foreach($chunk as $row)
-              <td class="foto-label-cell" style="width: {{ $chunk->count() === 1 ? '100%' : '50%' }};">
-                {{ $row['no'] }}. {{ $row['plat_nomor'] }} - {{ $row['tanggal'] }}
-              </td>
-            @endforeach
+            @for($slot = 0; $slot < $fotoPerBaris; $slot++)
+              @php($fotoRow = $chunkRows[$slot] ?? null)
+              @if($fotoRow)
+                <td class="foto-label-cell" style="width: {{ $slotWidth }}%;">
+                  {{ $fotoRow['no'] }}. {{ $fotoRow['plat_nomor'] }} - {{ $fotoRow['tanggal'] }}
+                </td>
+              @else
+                <td style="border:none; width: {{ $slotWidth }}%;"></td>
+              @endif
+            @endfor
           </tr>
           <tr>
-            @foreach($chunk as $row)
-              <td class="foto-cell" style="width: {{ $chunk->count() === 1 ? '100%' : '50%' }};">
-                <img src="{{ $row['bukti_path'] }}" alt="Foto struk">
-              </td>
-            @endforeach
+            @for($slot = 0; $slot < $fotoPerBaris; $slot++)
+              @php($fotoRow = $chunkRows[$slot] ?? null)
+              @if($fotoRow)
+                <td class="foto-cell" style="width: {{ $slotWidth }}%;">
+                  <img src="{{ $fotoRow['bukti_path'] }}" alt="Foto struk">
+                </td>
+              @else
+                <td style="border:none; width: {{ $slotWidth }}%;"></td>
+              @endif
+            @endfor
           </tr>
         </table>
       @endforeach

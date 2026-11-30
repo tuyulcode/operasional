@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Exports\RekapStrukBbmExport;
 use App\Http\Controllers\RekapanController;
 use App\Models\Area;
+use App\Models\JenisKendaraan;
+use App\Models\Kendaraan;
 use App\Models\PengaturanLaporan;
 use App\Models\Ppn;
 use App\Models\TagihanAir;
@@ -14,6 +17,7 @@ use App\Services\RekapanExcel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Shared\Drawing as SpreadsheetDrawing;
 use Tests\TestCase;
 
 class PengaturanLaporanTest extends TestCase
@@ -23,6 +27,7 @@ class PengaturanLaporanTest extends TestCase
     protected function tearDown(): void
     {
         Storage::disk('public')->delete('test-foto-meter.png');
+        Storage::disk('public')->delete('test-foto-struk.png');
 
         parent::tearDown();
     }
@@ -117,6 +122,52 @@ class PengaturanLaporanTest extends TestCase
             ->values();
     }
 
+    private function strukExcelSheet(int $count, float $lebar, float $tinggi): array
+    {
+        $path = Storage::disk('public')->path('test-foto-struk.png');
+
+        if (! is_file($path)) {
+            $image = imagecreatetruecolor(400, 300);
+            imagefill($image, 0, 0, imagecolorallocate($image, 210, 225, 240));
+            imagepng($image, $path);
+            imagedestroy($image);
+        }
+
+        $rows = [];
+        for ($i = 1; $i <= $count; $i++) {
+            $rows[] = [
+                'no' => $i,
+                'plat_nomor' => 'B 1234 XYZ',
+                'tanggal' => '2026-11-0'.$i,
+                'bukti_path' => $path,
+                'is_image' => true,
+            ];
+        }
+
+        $data = [
+            'platNomor' => 'B 1234 XYZ',
+            'periodeLabel' => '01 Nov 2026 - 30 Nov 2026',
+            'tanggalAwal' => '2026-11-01',
+            'tanggalAkhir' => '2026-11-30',
+            'rows' => $rows,
+            'fotoLebarMm' => $lebar,
+            'fotoTinggiMm' => $tinggi,
+        ];
+
+        $sheet = RekapStrukBbmExport::generate($data)->getSheet(0);
+
+        $drawings = collect($sheet->getDrawingCollection())
+            ->filter(fn ($drawing) => str_starts_with($drawing->getName(), 'foto-'))
+            ->values();
+
+        return ['sheet' => $sheet, 'drawings' => $drawings];
+    }
+
+    private function strukExcelPhotoDrawings(int $count, float $lebar, float $tinggi)
+    {
+        return $this->strukExcelSheet($count, $lebar, $tinggi)['drawings'];
+    }
+
     public function test_settings_page_can_be_opened_and_updated(): void
     {
         $user = $this->seedReport();
@@ -135,6 +186,62 @@ class PengaturanLaporanTest extends TestCase
             'foto_meter_lebar_mm' => 50,
             'foto_meter_tinggi_mm' => 40,
         ]);
+    }
+
+    public function test_bbm_settings_tab_can_be_opened_and_updated(): void
+    {
+        $user = $this->seedReport();
+
+        $this->actingAs($user)->get('/pengaturan-laporan?tab=bbm')
+            ->assertOk()
+            ->assertSee('Ukuran Foto Struk BBM pada Laporan')
+            ->assertSee('foto_struk_bbm_lebar_mm', false);
+
+        $this->actingAs($user)->put('/pengaturan-laporan', [
+            'tab' => 'bbm',
+            'foto_struk_bbm_lebar_mm' => 55,
+            'foto_struk_bbm_tinggi_mm' => 70,
+        ])->assertSessionHas('success');
+
+        $this->assertDatabaseHas('pengaturan_laporan', [
+            'foto_struk_bbm_lebar_mm' => 55,
+            'foto_struk_bbm_tinggi_mm' => 70,
+            'foto_meter_lebar_mm' => 38,
+            'foto_meter_tinggi_mm' => 27,
+        ]);
+    }
+
+    public function test_bbm_setting_is_used_by_rekap_struk(): void
+    {
+        $user = $this->seedReport();
+
+        $jenis = JenisKendaraan::create(['nama_merek' => 'Toyota']);
+        $kendaraan = Kendaraan::create([
+            'jenis_kendaraan_id' => $jenis->id,
+            'plat_nomor' => 'B 1234 XYZ',
+            'nama_jenis' => 'Roda 4',
+            'unit' => null,
+        ]);
+
+        $this->actingAs($user)->put('/pengaturan-laporan', [
+            'tab' => 'bbm',
+            'foto_struk_bbm_lebar_mm' => 60,
+            'foto_struk_bbm_tinggi_mm' => 80,
+        ])->assertSessionHas('success');
+
+        $response = $this->actingAs($user)->get('/pemakaian-bbm/rekap-struk?'.http_build_query([
+            'kendaraan_id' => $kendaraan->id,
+            'tanggal_awal' => '2026-11-01',
+            'tanggal_akhir' => '2026-11-30',
+        ]));
+
+        $response->assertOk();
+
+        $report = $response->viewData('report');
+
+        $this->assertSame('B 1234 XYZ', $report['platNomor']);
+        $this->assertSame(60.0, $report['fotoLebarMm']);
+        $this->assertSame(80.0, $report['fotoTinggiMm']);
     }
 
     public function test_setting_is_used_by_rekapan_exports(): void
@@ -239,5 +346,85 @@ class PengaturanLaporanTest extends TestCase
             ->map(fn ($drawing) => preg_replace('/^[A-Z]+/', '', $drawing->getCoordinates()))
             ->unique();
         $this->assertCount(1, $photoRows);
+    }
+
+    public function test_excel_struk_default_size_puts_four_photos_in_one_row(): void
+    {
+        $drawings = $this->strukExcelPhotoDrawings(4, 38, 27);
+
+        $this->assertCount(4, $drawings);
+        foreach ($drawings as $drawing) {
+            $this->assertSame(136, $drawing->getWidth());
+            $this->assertSame(102, $drawing->getHeight());
+        }
+
+        $photoRows = $drawings
+            ->map(fn ($drawing) => preg_replace('/^[A-Z]+/', '', $drawing->getCoordinates()))
+            ->unique();
+        $this->assertCount(1, $photoRows);
+    }
+
+    public function test_excel_struk_three_photos_fall_back_to_two_per_row(): void
+    {
+        $drawings = $this->strukExcelPhotoDrawings(3, 50, 40);
+
+        $this->assertCount(3, $drawings);
+        foreach ($drawings as $drawing) {
+            $this->assertSame(189, $drawing->getWidth());
+            $this->assertSame(142, $drawing->getHeight());
+        }
+
+        $photoRows = $drawings
+            ->map(fn ($drawing) => preg_replace('/^[A-Z]+/', '', $drawing->getCoordinates()))
+            ->unique();
+        $this->assertCount(2, $photoRows);
+    }
+
+    public function test_excel_struk_large_photos_use_one_per_row(): void
+    {
+        $drawings = $this->strukExcelPhotoDrawings(4, 110, 90);
+
+        $this->assertCount(4, $drawings);
+        foreach ($drawings as $drawing) {
+            $this->assertSame(416, $drawing->getWidth());
+            $this->assertSame(312, $drawing->getHeight());
+        }
+
+        $photoRows = $drawings
+            ->map(fn ($drawing) => preg_replace('/^[A-Z]+/', '', $drawing->getCoordinates()))
+            ->unique();
+        $this->assertCount(4, $photoRows);
+    }
+
+    public function test_excel_struk_leftover_photo_stays_in_first_slot(): void
+    {
+        $drawings = $this->strukExcelPhotoDrawings(5, 38, 27);
+
+        $this->assertCount(5, $drawings);
+
+        $coords = $drawings->map(fn ($drawing) => $drawing->getCoordinates())->all();
+        $this->assertStringStartsWith('A', $coords[4]);
+        $this->assertNotSame(substr($coords[0], 1), substr($coords[4], 1));
+
+        $photoRows = $drawings
+            ->map(fn ($drawing) => preg_replace('/^[A-Z]+/', '', $drawing->getCoordinates()))
+            ->unique();
+        $this->assertCount(2, $photoRows);
+    }
+
+    public function test_excel_struk_photos_are_middle_center(): void
+    {
+        $result = $this->strukExcelSheet(4, 38, 27);
+        $sheet = $result['sheet'];
+        $drawings = $result['drawings'];
+
+        $this->assertCount(4, $drawings);
+
+        $first = $drawings[0];
+        $photoRow = (int) preg_replace('/[A-Z]+/', '', $first->getCoordinates());
+
+        $this->assertSame(112, SpreadsheetDrawing::pointsToPixels($sheet->getRowDimension($photoRow)->getRowHeight()));
+        $this->assertSame(5, $first->getOffsetY());
+        $this->assertGreaterThan(0, $first->getOffsetX());
     }
 }

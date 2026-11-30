@@ -180,27 +180,45 @@
           $barisFoto = collect($report['rows'])
               ->filter(fn ($row) => !empty($row['bukti_url']) && !empty($row['is_image']))
               ->values();
+
+          $lebarAreaFotoMm = 194.0;
+          $ruangSlotMm = 5.0;
+          $fotoPerBaris = max(1, min(4, (int) floor($lebarAreaFotoMm / ($report['fotoLebarMm'] + $ruangSlotMm))));
         @endphp
 
         @if($barisFoto->count())
           <div style="max-width:900px; margin:24px auto 0;">
             <div style="font-weight:700; margin-bottom:8px;">Foto Struk :</div>
-            @foreach($barisFoto->chunk(2) as $chunk)
+            @foreach($barisFoto->chunk($fotoPerBaris) as $chunk)
+              @php
+                $chunkRows = $chunk->values();
+                $slotWidth = round(100 / $fotoPerBaris, 4);
+              @endphp
               <table style="border-collapse:collapse; width:100%; margin-bottom:10px; table-layout:fixed;">
                 <tr>
-                  @foreach($chunk as $row)
-                    <td style="border:1px solid #333; padding:4px 6px; font-size:12px; font-weight:700; text-align:center; background:#d9e2f3; width:{{ $chunk->count() === 1 ? '100%' : '50%' }};">
-                      {{ $row['no'] }}. {{ $row['plat_nomor'] }} - {{ $row['tanggal'] }}
-                    </td>
-                  @endforeach
+                  @for($slot = 0; $slot < $fotoPerBaris; $slot++)
+                    @php($fotoRow = $chunkRows[$slot] ?? null)
+                    @if($fotoRow)
+                      <td style="border:1px solid #333; padding:4px 6px; font-size:12px; font-weight:700; text-align:center; background:#d9e2f3; width:{{ $slotWidth }}%;">
+                        {{ $fotoRow['no'] }}. {{ $fotoRow['plat_nomor'] }} - {{ $fotoRow['tanggal'] }}
+                      </td>
+                    @else
+                      <td style="border:none; padding:4px 6px; width:{{ $slotWidth }}%;"></td>
+                    @endif
+                  @endfor
                 </tr>
                 <tr>
-                  @foreach($chunk as $row)
-                    <td style="border:1px solid #333; padding:8px; text-align:center; vertical-align:middle; width:{{ $chunk->count() === 1 ? '100%' : '50%' }};">
-                      <img src="{{ $row['bukti_url'] }}" alt="Foto struk"
-                           style="max-width:{{ $report['fotoLebarMm'] }}mm; max-height:{{ $report['fotoTinggiMm'] }}mm; width:auto; height:auto; display:block; margin:0 auto; border:1px solid #888;">
-                    </td>
-                  @endforeach
+                  @for($slot = 0; $slot < $fotoPerBaris; $slot++)
+                    @php($fotoRow = $chunkRows[$slot] ?? null)
+                    @if($fotoRow)
+                      <td style="border:1px solid #333; padding:8px; text-align:center; vertical-align:middle; width:{{ $slotWidth }}%;">
+                        <img src="{{ $fotoRow['bukti_url'] }}" alt="Foto struk"
+                             style="max-width:{{ $report['fotoLebarMm'] }}mm; max-height:{{ $report['fotoTinggiMm'] }}mm; width:auto; height:auto; display:block; margin:0 auto; border:1px solid #888;">
+                      </td>
+                    @else
+                      <td style="border:none; padding:8px; width:{{ $slotWidth }}%;"></td>
+                    @endif
+                  @endfor
                 </tr>
               </table>
             @endforeach
