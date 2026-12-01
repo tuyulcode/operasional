@@ -72,6 +72,14 @@
             @endforeach
           </select>
         </div>
+        <div class="form-group" style="margin:0; min-width:180px;">
+          <label for="lokasi_pembelian">Lokasi</label>
+          <select id="lokasi_pembelian" name="lokasi_pembelian" class="form-control">
+            <option value="">Semua Lokasi</option>
+            <option value="paiton" {{ ($lokasiPembelian ?? null) === 'paiton' ? 'selected' : '' }}>Paiton</option>
+            <option value="luar_paiton" {{ ($lokasiPembelian ?? null) === 'luar_paiton' ? 'selected' : '' }}>Luar Paiton</option>
+          </select>
+        </div>
         <div class="form-group" style="margin:0;">
           <label for="tanggal_awal">Tanggal Awal</label>
           <input type="text" id="tanggal_awal" name="tanggal_awal" class="form-control"
@@ -105,7 +113,7 @@
             <i class="fa-solid fa-file-export"></i>
           </div>
           <h3 class="modal-confirm-title">Export Laporan?</h3>
-          <p class="modal-confirm-text">Apakah Anda yakin ingin export Rekap Struk untuk plat &amp; periode ini?</p>
+          <p class="modal-confirm-text">Apakah Anda yakin ingin export Rekap Struk untuk plat, lokasi, &amp; periode ini?</p>
         </div>
         <div class="modal-footer modal-confirm-footer">
           <button type="button" class="btn btn-secondary" onclick="closeExportConfirm()">Tidak</button>
@@ -123,11 +131,11 @@
         </div>
         <div class="modal-footer modal-confirm-footer">
           <a class="btn btn-success"
-             href="{{ $report ? route('pemakaian-bbm.export-rekap-struk-excel', ['kendaraan_id' => $report['kendaraan']->id, 'tanggal_awal' => $report['tanggalAwal'], 'tanggal_akhir' => $report['tanggalAkhir']]) : '#' }}">
+             href="{{ $report ? route('pemakaian-bbm.export-rekap-struk-excel', array_filter(['kendaraan_id' => $report['kendaraan']->id, 'tanggal_awal' => $report['tanggalAwal'], 'tanggal_akhir' => $report['tanggalAkhir'], 'lokasi_pembelian' => $report['lokasiPembelian'] ?? null])) : '#' }}">
             <i class="fa-solid fa-file-excel"></i> Export Excel
           </a>
           <a class="btn btn-danger"
-             href="{{ $report ? route('pemakaian-bbm.export-rekap-struk-pdf', ['kendaraan_id' => $report['kendaraan']->id, 'tanggal_awal' => $report['tanggalAwal'], 'tanggal_akhir' => $report['tanggalAkhir']]) : '#' }}">
+             href="{{ $report ? route('pemakaian-bbm.export-rekap-struk-pdf', array_filter(['kendaraan_id' => $report['kendaraan']->id, 'tanggal_awal' => $report['tanggalAwal'], 'tanggal_akhir' => $report['tanggalAkhir'], 'lokasi_pembelian' => $report['lokasiPembelian'] ?? null])) : '#' }}">
             <i class="fa-solid fa-file-pdf"></i> Export PDF
           </a>
         </div>
@@ -144,7 +152,9 @@
       <div class="card-body">
         <h4 style="text-align:center; margin-bottom:4px;">REKAP STRUK BBM</h4>
         <p style="text-align:center; margin-bottom:2px;">Plat Nomor : <b>{{ $report['platNomor'] }}</b></p>
-        <p style="text-align:center; margin-bottom:16px;">Periode {{ $report['periodeLabel'] }}</p>
+        <p style="text-align:center; margin-bottom:16px;">
+          Periode {{ $report['periodeLabel'] }} &middot; Lokasi : <b>{{ $report['lokasiLabel'] }}</b>
+        </p>
 
         <div class="table-responsive">
           <table class="app-sales-table" style="width:100%; max-width:900px; margin:0 auto;">

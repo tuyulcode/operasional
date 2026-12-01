@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Exports\RekapStrukBbmExport;
 use App\Http\Controllers\RekapanController;
 use App\Models\Area;
+use App\Models\HargaBbm;
 use App\Models\JenisKendaraan;
 use App\Models\Kendaraan;
+use App\Models\PemakaianBbm;
 use App\Models\PengaturanLaporan;
 use App\Models\Ppn;
 use App\Models\TagihanAir;
@@ -242,6 +244,59 @@ class PengaturanLaporanTest extends TestCase
         $this->assertSame('B 1234 XYZ', $report['platNomor']);
         $this->assertSame(60.0, $report['fotoLebarMm']);
         $this->assertSame(80.0, $report['fotoTinggiMm']);
+    }
+
+    public function test_rekap_struk_can_filter_by_lokasi(): void
+    {
+        $user = $this->seedReport();
+
+        $jenis = JenisKendaraan::create(['nama_merek' => 'Toyota']);
+        $kendaraan = Kendaraan::create([
+            'jenis_kendaraan_id' => $jenis->id,
+            'plat_nomor' => 'B 1234 XYZ',
+            'nama_jenis' => 'Roda 4',
+            'unit' => null,
+        ]);
+
+        $harga = HargaBbm::create([
+            'tanggal_berlaku' => '2026-11-01',
+            'harga_pertamax' => 10000,
+            'harga_pertadex' => 12000,
+        ]);
+
+        foreach (['paiton' => '2026-11-02', 'luar_paiton' => '2026-11-03'] as $lokasi => $tanggal) {
+            PemakaianBbm::create([
+                'kendaraan_id' => $kendaraan->id,
+                'harga_bbm_id' => $harga->id,
+                'tanggal' => $tanggal,
+                'lokasi_pembelian' => $lokasi,
+                'dicatat_oleh' => $user->id,
+            ]);
+        }
+
+        $base = [
+            'kendaraan_id' => $kendaraan->id,
+            'tanggal_awal' => '2026-11-01',
+            'tanggal_akhir' => '2026-11-30',
+        ];
+
+        $paiton = $this->actingAs($user)->get('/pemakaian-bbm/rekap-struk?'.http_build_query($base + ['lokasi_pembelian' => 'paiton']));
+        $paiton->assertOk();
+        $paitonReport = $paiton->viewData('report');
+        $this->assertSame('Paiton', $paitonReport['lokasiLabel']);
+        $this->assertCount(1, $paitonReport['rows']);
+
+        $luarPaiton = $this->actingAs($user)->get('/pemakaian-bbm/rekap-struk?'.http_build_query($base + ['lokasi_pembelian' => 'luar_paiton']));
+        $luarPaiton->assertOk();
+        $luarReport = $luarPaiton->viewData('report');
+        $this->assertSame('Luar Paiton', $luarReport['lokasiLabel']);
+        $this->assertCount(1, $luarReport['rows']);
+
+        $semua = $this->actingAs($user)->get('/pemakaian-bbm/rekap-struk?'.http_build_query($base));
+        $semua->assertOk();
+        $semuaReport = $semua->viewData('report');
+        $this->assertSame('Semua Lokasi', $semuaReport['lokasiLabel']);
+        $this->assertCount(2, $semuaReport['rows']);
     }
 
     public function test_setting_is_used_by_rekapan_exports(): void

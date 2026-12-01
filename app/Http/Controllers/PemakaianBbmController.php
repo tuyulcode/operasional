@@ -299,6 +299,7 @@ class PemakaianBbmController extends Controller
         $kendaraanId  = $request->query('kendaraan_id');
         $tanggalAwal  = $request->query('tanggal_awal');
         $tanggalAkhir = $request->query('tanggal_akhir');
+        $lokasiPembelian = $this->normalizeLokasiFilter($request->query('lokasi_pembelian'));
 
         $kendaraans = Kendaraan::orderBy('plat_nomor')->get();
         $report = null;
@@ -308,7 +309,7 @@ class PemakaianBbmController extends Controller
         }
 
         return view('pemakaian-bbm.rekap-struk', compact(
-            'kendaraans', 'kendaraanId', 'tanggalAwal', 'tanggalAkhir', 'report'
+            'kendaraans', 'kendaraanId', 'tanggalAwal', 'tanggalAkhir', 'lokasiPembelian', 'report'
         ));
     }
 
@@ -348,15 +349,30 @@ class PemakaianBbmController extends Controller
         abort_unless(auth()->user()?->isAdmin(), 403, 'Hanya admin yang bisa mengakses Rekap Struk BBM.');
     }
 
+    private function normalizeLokasiFilter($lokasi): ?string
+    {
+        return is_string($lokasi) && in_array($lokasi, ['paiton', 'luar_paiton'], true) ? $lokasi : null;
+    }
+
+    private function lokasiLabel(?string $lokasi): string
+    {
+        return match ($lokasi) {
+            'paiton' => 'Paiton',
+            'luar_paiton' => 'Luar Paiton',
+            default => 'Semua Lokasi',
+        };
+    }
+
     /**
      * Bangun data Rekap Struk untuk halaman preview & export Excel/PDF.
      */
     private function buildRekapStrukData(Request $request): array
     {
         $validated = $request->validate([
-            'kendaraan_id'  => 'required|exists:kendaraan,id',
-            'tanggal_awal'  => 'required|date',
-            'tanggal_akhir' => 'required|date|after_or_equal:tanggal_awal',
+            'kendaraan_id'      => 'required|exists:kendaraan,id',
+            'tanggal_awal'      => 'required|date',
+            'tanggal_akhir'     => 'required|date|after_or_equal:tanggal_awal',
+            'lokasi_pembelian'  => 'nullable|in:paiton,luar_paiton',
         ], [
             'kendaraan_id.required'        => 'Plat nomor wajib dipilih.',
             'kendaraan_id.exists'          => 'Kendaraan tidak valid.',
@@ -365,13 +381,16 @@ class PemakaianBbmController extends Controller
             'tanggal_akhir.required'       => 'Tanggal akhir wajib diisi.',
             'tanggal_akhir.date'           => 'Format tanggal akhir tidak valid.',
             'tanggal_akhir.after_or_equal' => 'Tanggal akhir tidak boleh sebelum tanggal awal. Cek kembali kedua tanggal yang diisi.',
+            'lokasi_pembelian.in'          => 'Lokasi pembelian tidak valid.',
         ]);
 
         $kendaraan = Kendaraan::findOrFail($validated['kendaraan_id']);
+        $lokasiPembelian = $validated['lokasi_pembelian'] ?? null;
 
         $items = PemakaianBbm::with('kendaraan')
             ->where('kendaraan_id', $kendaraan->id)
             ->whereBetween('tanggal', [$validated['tanggal_awal'], $validated['tanggal_akhir']])
+            ->when($lokasiPembelian, fn ($query) => $query->where('lokasi_pembelian', $lokasiPembelian))
             ->orderBy('tanggal')
             ->orderBy('id')
             ->get();
@@ -397,6 +416,8 @@ class PemakaianBbmController extends Controller
             'tanggalAkhir' => $validated['tanggal_akhir'],
             'periodeLabel' => Carbon::parse($validated['tanggal_awal'])->locale('id')->translatedFormat('d F Y')
                 . ' - ' . Carbon::parse($validated['tanggal_akhir'])->locale('id')->translatedFormat('d F Y'),
+            'lokasiPembelian' => $lokasiPembelian,
+            'lokasiLabel'     => $this->lokasiLabel($lokasiPembelian),
             'rows'         => $rows,
             'fotoLebarMm'  => (float) $pengaturan->foto_struk_bbm_lebar_mm,
             'fotoTinggiMm' => (float) $pengaturan->foto_struk_bbm_tinggi_mm,

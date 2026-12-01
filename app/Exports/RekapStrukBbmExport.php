@@ -127,7 +127,10 @@ class RekapStrukBbmExport implements FromArray, WithEvents, WithTitle
         $row++;
 
         $sheet->mergeCells("B{$row}:G{$row}");
-        $sheet->setCellValue("B{$row}", 'Periode '.$this->data['periodeLabel']);
+        $sheet->setCellValue(
+            "B{$row}",
+            'Periode '.$this->data['periodeLabel'].' - Lokasi : '.($this->data['lokasiLabel'] ?? 'Semua Lokasi')
+        );
         $sheet->getStyle("B{$row}")->applyFromArray([
             'font' => ['bold' => true, 'size' => 11],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],

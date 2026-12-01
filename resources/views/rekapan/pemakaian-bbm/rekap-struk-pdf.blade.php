@@ -44,7 +44,7 @@
         <td class="title-cell">
           <div class="doc-title">REKAP STRUK BBM</div>
           <div class="doc-plat">Plat Nomor : {{ $platNomor }}</div>
-          <div class="doc-periode">Periode {{ $periodeLabel }}</div>
+          <div class="doc-periode">Periode {{ $periodeLabel }} &middot; Lokasi : {{ $lokasiLabel ?? 'Semua Lokasi' }}</div>
         </td>
         <td class="logo-cell"></td>
       </tr>
