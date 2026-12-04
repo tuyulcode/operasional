@@ -35,7 +35,9 @@ class PemakaianBbm extends Model
 
     public function getBuktiBbmUrlAttribute(): ?string
     {
-        return $this->bukti_bbm ? Storage::disk('public')->url($this->bukti_bbm) : null;
+        return $this->bukti_bbm
+            ? asset('storage-proxy.php') . '?path=' . urlencode($this->bukti_bbm)
+            : null;
     }
 
     public function getBuktiBbmFilePathAttribute(): ?string
@@ -57,6 +59,6 @@ class PemakaianBbm extends Model
 
         $ext = strtolower(pathinfo($this->bukti_bbm, PATHINFO_EXTENSION));
 
-        return in_array($ext, ['jpg', 'jpeg', 'png'], true);
+        return in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true);
     }
 }

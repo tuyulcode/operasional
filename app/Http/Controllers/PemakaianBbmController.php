@@ -533,7 +533,7 @@ class PemakaianBbmController extends Controller
             'total_harga'      => 'nullable|numeric|min:0',
             'service_oli'      => 'nullable|numeric|min:0',
             'jasa'             => 'nullable|numeric|min:0',
-            'bukti_bbm'        => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'bukti_bbm'        => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
         ], [
             'tanggal.required'          => 'Tanggal wajib diisi.',
             'tanggal.date'              => 'Format tanggal tidak valid.',
@@ -548,7 +548,7 @@ class PemakaianBbmController extends Controller
             'service_oli.numeric'       => 'Sparepart Consumable harus berupa angka.',
             'jasa.numeric'              => 'Jasa harus berupa angka.',
             'bukti_bbm.file'            => 'Bukti BBM harus berupa file.',
-            'bukti_bbm.mimes'           => 'Bukti BBM harus berupa JPG, PNG, atau PDF.',
+            'bukti_bbm.mimes'           => 'Bukti BBM harus berupa JPG, PNG, WEBP, atau PDF.',
             'bukti_bbm.max'             => 'Ukuran bukti BBM maksimal 5 MB.',
         ]);
     }

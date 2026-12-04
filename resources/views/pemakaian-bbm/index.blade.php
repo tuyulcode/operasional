@@ -197,10 +197,10 @@
               <td style="text-align:center;">
                 @if($item->bukti_bbm)
                   @php
-                    $buktiUrl = asset('storage/' . $item->bukti_bbm);
+                    $buktiUrl = $item->bukti_bbm_url;
                     $buktiExt = strtolower(pathinfo($item->bukti_bbm, PATHINFO_EXTENSION));
                   @endphp
-                  @if(in_array($buktiExt, ['jpg', 'jpeg', 'png'], true))
+                  @if(in_array($buktiExt, ['jpg', 'jpeg', 'png', 'webp'], true))
                     <div style="position: relative; display: inline-block; line-height: 0;">
                       <a href="{{ $buktiUrl }}" target="_blank" rel="noopener noreferrer" title="Lihat bukti BBM">
                         <img src="{{ $buktiUrl }}" alt="Bukti BBM"
@@ -231,7 +231,7 @@
                         data-rp="{{ $item->rp }}"
                         data-service-oli="{{ $item->service_oli }}"
                         data-jasa="{{ $item->jasa }}"
-                        data-bukti-bbm-url="{{ $item->bukti_bbm ? asset('storage/' . $item->bukti_bbm) : '' }}"
+                        data-bukti-bbm-url="{{ $item->bukti_bbm_url ?? '' }}"
                         onclick="openEditPemakaian(this)">
                   <i class="fa-solid fa-pen"></i>
                 </button>
@@ -365,11 +365,11 @@
 
           <div class="form-group">
             <label for="bukti_bbm">Bukti BBM</label>
-            <input type="file" id="bukti_bbm" name="bukti_bbm" class="form-control" accept=".jpg,.jpeg,.png,.pdf">
-            <small class="form-hint">Format JPG, PNG, atau PDF; maksimal 5 MB. Kosongkan jika tidak ingin mengganti bukti.</small>
+            <input type="file" id="bukti_bbm" name="bukti_bbm" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf">
+            <small class="form-hint">Format JPG, PNG, WEBP, atau PDF; maksimal 5 MB. Kosongkan jika tidak ingin mengganti bukti.</small>
             <div id="buktiBbmTersimpan" style="{{ $edit && $edit->bukti_bbm ? 'margin-top:8px;' : 'display:none; margin-top:8px;' }}">
               <a id="buktiBbmTersimpanLink"
-                 href="{{ $edit && $edit->bukti_bbm ? asset('storage/' . $edit->bukti_bbm) : '#' }}"
+                 href="{{ $edit && $edit->bukti_bbm ? $edit->bukti_bbm_url : '#' }}"
                  target="_blank" rel="noopener noreferrer">Lihat bukti yang tersimpan</a>
             </div>
           </div>
